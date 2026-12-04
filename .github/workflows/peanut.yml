@@ -3,7 +3,7 @@
 # - Daily, or run by hand: merges maziggy/bambuddy's latest release (prereleases skipped)
 #   into `peanut` and pushes it. That push starts this workflow again, which builds.
 # - Push to `peanut`: builds and publishes ghcr.io/ivanifchen/bambuddy:latest (amd64 only,
-#   peanut is x86_64). Unraid's "check for updates" on peanut picks it up.
+#   peanut is x86_64). Watchtower on peanut pulls it within 5 minutes and recreates the container.
 #
 # A release that conflicts with our patches fails the merge job; the last image stays live.
 # The other workflows in this folder are upstream's and are disabled in this fork.
@@ -12,6 +12,7 @@ name: peanut image
 on:
   push:
     branches: [peanut]
+    paths-ignore: [PEANUT.md]
   schedule:
     - cron: "23 10 * * *"
   workflow_dispatch:
