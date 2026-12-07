@@ -8,7 +8,6 @@ import { KeyboardShortcutsModal } from './KeyboardShortcutsModal';
 import { InstallAppButton } from './InstallAppButton';
 import { SwitchbarPopover } from './SwitchbarPopover';
 import { CameraLauncher } from './CameraLauncher';
-import { PeanutLogo } from './PeanutLogo';
 import { useQuery, useQueries } from '@tanstack/react-query';
 import { api, supportApi, pendingUploadsApi, type Permission } from '../api/client';
 import { getIconByName } from './IconPicker';
@@ -81,7 +80,7 @@ export function setDefaultView(path: string) {
 export function Layout() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { mode, toggleMode } = useTheme();
+  const { mode, resolvedMode, toggleMode } = useTheme();
   const { t } = useTranslation();
   const isSidebarCompact = useIsSidebarCompact();
 
@@ -627,7 +626,11 @@ export function Layout() {
           >
             <Menu className="w-6 h-6 text-white" />
           </button>
-          <PeanutLogo size="sm" className="ml-3" />
+          <img
+            src={resolvedMode === 'dark' ? '/img/bambuddy_logo_dark_transparent.png' : '/img/bambuddy_logo_light.png'}
+            alt="Bambuddy"
+            className="h-8 ml-3"
+          />
           {/* A camera from any page (#2737), beside the bug report. */}
           <div className="ml-auto">
             <CameraLauncher placement="down" open={cameraListOpen} onOpenChange={setCameraListOpen} />
@@ -664,7 +667,11 @@ export function Layout() {
       >
         {/* Logo */}
         <div className={`border-b border-bambu-dark-tertiary flex items-center justify-center ${isSidebarCompact || sidebarExpanded ? 'p-4' : 'p-2'}`}>
-          <PeanutLogo size={isSidebarCompact || sidebarExpanded ? 'lg' : 'sm'} iconOnly={!(isSidebarCompact || sidebarExpanded)} />
+          <img
+            src={resolvedMode === 'dark' ? '/img/bambuddy_logo_dark_transparent.png' : '/img/bambuddy_logo_light.png'}
+            alt="Bambuddy"
+            className={isSidebarCompact || sidebarExpanded ? 'h-16 w-auto' : 'h-8 w-8 object-cover object-left'}
+          />
         </div>
 
         {/* Navigation */}
