@@ -360,6 +360,9 @@ export interface ScheduleOptionsProps {
   printerCount?: number;
   /** Whether G-code snippets are configured in settings */
   hasGcodeSnippets?: boolean;
+  /** Show when-to-print and the manual-start box. Off when editing a queued
+   *  job, whose start is changed from its queue card instead. */
+  showTiming?: boolean;
   /** The user's jobs wait for someone to start them (#1620) */
   needsReview?: boolean;
 }

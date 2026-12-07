@@ -30,6 +30,7 @@ export function ScheduleOptionsPanel({
   printerCount = 0,
   hasGcodeSnippets = false,
   needsReview = false,
+  showTiming = true,
 }: ScheduleOptionsProps) {
   const { t } = useTranslation();
   const [dateValue, setDateValue] = useState('');
@@ -41,7 +42,7 @@ export function ScheduleOptionsPanel({
 
   // Initialize or sync from options.scheduledTime
   useEffect(() => {
-    if (options.scheduleType !== 'scheduled') {
+    if (!showTiming || options.scheduleType !== 'scheduled') {
       isInitializedRef.current = false;
       return;
     }
@@ -69,7 +70,7 @@ export function ScheduleOptionsPanel({
       setIsDateValid(true);
       setIsTimeValid(true);
     }
-  }, [options.scheduleType, options.scheduledTime, dateFormat, timeFormat, onChange, options]);
+  }, [showTiming, options.scheduleType, options.scheduledTime, dateFormat, timeFormat, onChange, options]);
 
   const handleScheduleTypeChange = (scheduleType: ScheduleType) => {
     onChange({
@@ -127,50 +128,52 @@ export function ScheduleOptionsPanel({
   return (
     <div className="space-y-4">
       {/* Schedule type */}
-      <div>
-        <label className="block text-sm text-bambu-gray mb-2">{t('printModal.whenToPrint')}</label>
-        <div className="flex gap-2">
-          <button
-            type="button"
-            className={`flex-1 px-2 py-2 rounded-lg border text-sm flex items-center justify-center gap-1.5 transition-colors ${
-              options.scheduleType === 'asap'
-                ? 'bg-bambu-green border-bambu-green text-white'
-                : 'bg-bambu-dark border-bambu-dark-tertiary text-bambu-gray hover:text-white'
-            }`}
-            onClick={() => handleScheduleTypeChange('asap')}
-          >
-            <Clock className="w-4 h-4" />
-            {t('printModal.asap')}
-          </button>
-          <button
-            type="button"
-            className={`flex-1 px-2 py-2 rounded-lg border text-sm flex items-center justify-center gap-1.5 transition-colors ${
-              options.scheduleType === 'queue'
-                ? 'bg-bambu-green border-bambu-green text-white'
-                : 'bg-bambu-dark border-bambu-dark-tertiary text-bambu-gray hover:text-white'
-            }`}
-            onClick={() => handleScheduleTypeChange('queue')}
-          >
-            <ListOrdered className="w-4 h-4" />
-            {t('printModal.queue')}
-          </button>
-          <button
-            type="button"
-            className={`flex-1 px-2 py-2 rounded-lg border text-sm flex items-center justify-center gap-1.5 transition-colors ${
-              options.scheduleType === 'scheduled'
-                ? 'bg-bambu-green border-bambu-green text-white'
-                : 'bg-bambu-dark border-bambu-dark-tertiary text-bambu-gray hover:text-white'
-            }`}
-            onClick={() => handleScheduleTypeChange('scheduled')}
-          >
-            <Calendar className="w-4 h-4" />
-            {t('printModal.schedule')}
-          </button>
+      {showTiming && (
+        <div>
+          <label className="block text-sm text-bambu-gray mb-2">{t('printModal.whenToPrint')}</label>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              className={`flex-1 px-2 py-2 rounded-lg border text-sm flex items-center justify-center gap-1.5 transition-colors ${
+                options.scheduleType === 'asap'
+                  ? 'bg-bambu-green border-bambu-green text-white'
+                  : 'bg-bambu-dark border-bambu-dark-tertiary text-bambu-gray hover:text-white'
+              }`}
+              onClick={() => handleScheduleTypeChange('asap')}
+            >
+              <Clock className="w-4 h-4" />
+              {t('printModal.asap')}
+            </button>
+            <button
+              type="button"
+              className={`flex-1 px-2 py-2 rounded-lg border text-sm flex items-center justify-center gap-1.5 transition-colors ${
+                options.scheduleType === 'queue'
+                  ? 'bg-bambu-green border-bambu-green text-white'
+                  : 'bg-bambu-dark border-bambu-dark-tertiary text-bambu-gray hover:text-white'
+              }`}
+              onClick={() => handleScheduleTypeChange('queue')}
+            >
+              <ListOrdered className="w-4 h-4" />
+              {t('printModal.queue')}
+            </button>
+            <button
+              type="button"
+              className={`flex-1 px-2 py-2 rounded-lg border text-sm flex items-center justify-center gap-1.5 transition-colors ${
+                options.scheduleType === 'scheduled'
+                  ? 'bg-bambu-green border-bambu-green text-white'
+                  : 'bg-bambu-dark border-bambu-dark-tertiary text-bambu-gray hover:text-white'
+              }`}
+              onClick={() => handleScheduleTypeChange('scheduled')}
+            >
+              <Calendar className="w-4 h-4" />
+              {t('printModal.schedule')}
+            </button>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Scheduled time input */}
-      {options.scheduleType === 'scheduled' && (
+      {showTiming && options.scheduleType === 'scheduled' && (
         <div>
           <label className="block text-sm text-bambu-gray mb-1">{t('printModal.dateTime')}</label>
           <div className="flex gap-2">
@@ -237,7 +240,7 @@ export function ScheduleOptionsPanel({
       )}
 
       {/* Manual start */}
-      {!needsReview && options.scheduleType === 'queue' && (
+      {showTiming && !needsReview && options.scheduleType === 'queue' && (
         <div className="flex items-center gap-2">
           <input
             type="checkbox"
@@ -370,13 +373,15 @@ export function ScheduleOptionsPanel({
       )}
 
       {/* Help text */}
-      <p className="text-xs text-bambu-gray">
-        {options.scheduleType === 'asap'
-          ? t('printModal.helpAsap')
-          : options.scheduleType === 'scheduled'
-          ? t('printModal.helpSchedule')
-          : t('printModal.helpQueue')}
-      </p>
+      {showTiming && (
+        <p className="text-xs text-bambu-gray">
+          {options.scheduleType === 'asap'
+            ? t('printModal.helpAsap')
+            : options.scheduleType === 'scheduled'
+            ? t('printModal.helpSchedule')
+            : t('printModal.helpQueue')}
+        </p>
+      )}
     </div>
   );
 }

@@ -1147,14 +1147,13 @@ export function PrintModal({
     });
   };
 
-  // Saving an existing job. Only Queue has a manual-start checkbox, so a
-  // scheduled job keeps whatever wait it had: a student's scheduled job waits
-  // for review (#1620), and editing it must not start it.
-  const editManualStart =
-    needsReview ||
-    (scheduleOptions.scheduleType === 'queue'
-      ? scheduleOptions.requireManualStart
-      : scheduleOptions.scheduleType === 'scheduled' && !!queueItem?.manual_start);
+  // Saving an existing job leaves when it starts alone: that is changed from
+  // the queue card (QueueStartControl), and this dialog no longer shows it.
+  // The dialog's Queue / Schedule tabs used to, and their manual-start box
+  // existed on one tab only, so a job unticked there and moved to Schedule was
+  // saved still waiting. A student's job still goes back to review whatever
+  // they change (#1620).
+  const editManualStart = needsReview ? true : undefined;
 
   // `acknowledgedPrinters`: the printers whose filament warning the user
   // answered with "Print Anyway". Only their jobs skip the scheduler's check;
@@ -1743,7 +1742,11 @@ export function PrintModal({
       require_previous_success: scheduleOptions.requirePreviousSuccess,
       auto_off_after: scheduleOptions.autoOffAfter,
       gcode_injection: scheduleOptions.gcodeInjection,
-      manual_start: needsReview || (scheduleOptions.scheduleType === 'queue' && scheduleOptions.requireManualStart),
+      // A copy made while editing (another printer ticked) waits like the job
+      // it copies, which the dialog seeded from the job and no longer shows.
+      manual_start:
+        needsReview ||
+        (isEditing ? scheduleOptions.requireManualStart : scheduleOptions.scheduleType === 'queue' && scheduleOptions.requireManualStart),
       // When the user clicks "Print Anyway" on the frontend deficit warning,
       // persist that acknowledgement so the scheduler doesn't immediately
       // re-flag the item on its first dispatch tick (#1698-followup).
@@ -1793,9 +1796,6 @@ export function PrintModal({
               manual_start: editManualStart,
               ams_mapping: undefined,
               plate_id: plateId,
-              scheduled_time: scheduleOptions.scheduleType === 'scheduled' && scheduleOptions.scheduledTime
-                ? new Date(scheduleOptions.scheduledTime).toISOString()
-                : null,
               ...printOptions,
               cost_center_id: billingEnabled ? selectedCostCenterId : undefined,
               estimated_cost: billingEnabled && selectedCostCenterId != null ? estimatedCost : undefined,
@@ -1863,9 +1863,6 @@ export function PrintModal({
                 // stale ones on the row (#1784).
                 nozzle_rack_choice: rackChoiceForPlate(plateId) ?? null,
                 plate_id: plateId,
-                scheduled_time: scheduleOptions.scheduleType === 'scheduled' && scheduleOptions.scheduledTime
-                  ? new Date(scheduleOptions.scheduledTime).toISOString()
-                  : null,
                 ...printOptions,
                 cost_center_id: billingEnabled ? selectedCostCenterId : undefined,
                 estimated_cost: billingEnabled && selectedCostCenterId != null
@@ -2540,6 +2537,7 @@ export function PrintModal({
               printerCount={selectedPrinters.length}
               hasGcodeSnippets={hasGcodeSnippets(settings)}
               needsReview={needsReview}
+              showTiming={!isEditing}
             />
 
             {/* Outcome prompt (#1898) sits outside the collapsed Print Options

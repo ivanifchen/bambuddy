@@ -1765,7 +1765,7 @@ describe('QueuePage', () => {
   });
 
   describe('staged items', () => {
-    it('shows staged badge for manual_start items', async () => {
+    it('says a manual_start item is waiting for you', async () => {
       server.use(
         http.get('/api/v1/queue/', () => {
           return HttpResponse.json([
@@ -1780,7 +1780,7 @@ describe('QueuePage', () => {
       render(<QueuePage />);
 
       await waitFor(() => {
-        expect(screen.getByText('Staged')).toBeInTheDocument();
+        expect(screen.getByText('Waiting for you')).toBeInTheDocument();
       });
     });
 
@@ -1800,6 +1800,63 @@ describe('QueuePage', () => {
 
       await waitFor(() => {
         expect(screen.getByTitle('Start Print')).toBeInTheDocument();
+      });
+    });
+
+    // Set from the card's status, which saves at once (QueueStartControl)
+    describe('changing when a job starts', () => {
+      const held = { ...mockQueueItems[0], manual_start: true };
+
+      it('saves a typed time before releasing a held job', async () => {
+        const calls: string[] = [];
+        let patch: Record<string, unknown> = {};
+        server.use(
+          http.get('/api/v1/queue/', () => HttpResponse.json([held])),
+          http.patch('/api/v1/queue/:id', async ({ request }) => {
+            patch = (await request.json()) as Record<string, unknown>;
+            calls.push('patch');
+            return HttpResponse.json(held);
+          }),
+          http.post('/api/v1/queue/:id/start', () => {
+            calls.push('start');
+            return HttpResponse.json({ ...held, manual_start: false });
+          }),
+        );
+        const user = userEvent.setup();
+        render(<QueuePage />);
+
+        await user.click(await screen.findByRole('button', { name: /waiting for you/i }));
+        const panel = screen.getByRole('dialog');
+        await user.type(within(panel).getByLabelText(/type a time/i), '1am');
+        expect(within(panel).getByTestId('queue-start-preview')).toHaveTextContent(/1:00/);
+        await user.click(within(panel).getByRole('button', { name: 'Set' }));
+
+        // Released before the time was saved, a free printer would take it now
+        await waitFor(() => expect(calls).toEqual(['patch', 'start']));
+        const start = new Date(patch.scheduled_time as string);
+        expect(start.getHours()).toBe(1);
+        expect(start.getTime()).toBeGreaterThan(Date.now());
+        expect(start.getTime() - Date.now()).toBeLessThanOrEqual(24 * 60 * 60 * 1000);
+        expect(patch).not.toHaveProperty('manual_start');
+      });
+
+      it('holds a job and drops its time', async () => {
+        let patch: Record<string, unknown> | null = null;
+        const scheduled = { ...mockQueueItems[0], scheduled_time: new Date(Date.now() + 3_600_000).toISOString() };
+        server.use(
+          http.get('/api/v1/queue/', () => HttpResponse.json([scheduled])),
+          http.patch('/api/v1/queue/:id', async ({ request }) => {
+            patch = (await request.json()) as Record<string, unknown>;
+            return HttpResponse.json(scheduled);
+          }),
+        );
+        const user = userEvent.setup();
+        render(<QueuePage />);
+
+        await user.click(await screen.findByRole('button', { name: /^starts /i }));
+        await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: /hold until i start it/i }));
+
+        await waitFor(() => expect(patch).toEqual({ manual_start: true, scheduled_time: null }));
       });
     });
 
@@ -1835,7 +1892,7 @@ describe('QueuePage', () => {
         signInWith(['queue:read_own', 'queue:update_own', 'queue:start_unreviewed']);
         render(<QueuePage />);
 
-        expect(await screen.findByText('Staged')).toBeInTheDocument();
+        expect(await screen.findByText('Waiting for you')).toBeInTheDocument();
         expect(screen.getByTitle('Start Print')).not.toBeDisabled();
       });
     });

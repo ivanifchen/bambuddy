@@ -438,7 +438,7 @@ describe('PrintModal', () => {
       setAuthToken(null);
     });
 
-    it('says the job waits and still asks for that when saving as ASAP', async () => {
+    it('says the job waits and keeps it waiting when saved', async () => {
       let body: Record<string, unknown> | null = null;
       server.use(
         http.patch('/api/v1/queue/:id', async ({ request }) => {
@@ -462,7 +462,6 @@ describe('PrintModal', () => {
       ).toBeInTheDocument();
       expect(screen.queryByText('Require manual start')).not.toBeInTheDocument();
 
-      await user.click(screen.getByText('ASAP'));
       await user.click(screen.getByRole('button', { name: /save/i }));
 
       // Sending false would clear the wait, which the server refuses for them
@@ -471,8 +470,9 @@ describe('PrintModal', () => {
     });
   });
 
-  // A student's scheduled job waits too (#1620); staff editing it must not start it
-  it('keeps a scheduled job waiting when it is edited', async () => {
+  // When a job starts is changed from its queue card, not here: an edit leaves
+  // both its wait and its time as they are
+  it('leaves when a job starts alone when it is edited', async () => {
     let body: Record<string, unknown> | null = null;
     server.use(
       http.patch('/api/v1/queue/:id', async ({ request }) => {
@@ -501,7 +501,8 @@ describe('PrintModal', () => {
     await user.click(save);
 
     await waitFor(() => expect(body).not.toBeNull());
-    expect(body!.manual_start).toBe(true);
+    expect(body).not.toHaveProperty('manual_start');
+    expect(body).not.toHaveProperty('scheduled_time');
   });
 
   describe('edit-queue-item mode', () => {
@@ -569,8 +570,8 @@ describe('PrintModal', () => {
       expect(screen.getByText('Print Options')).toBeInTheDocument();
     });
 
-    it('shows Queue option', () => {
-      const item = createMockQueueItem();
+    it('leaves when to print to the queue card', () => {
+      const item = createMockQueueItem({ manual_start: true });
 
       render(
         <PrintModal
@@ -582,7 +583,9 @@ describe('PrintModal', () => {
         />
       );
 
-      expect(screen.getByRole('button', { name: /queue/i })).toBeInTheDocument();
+      expect(screen.queryByText('ASAP')).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /^schedule$/i })).not.toBeInTheDocument();
+      expect(screen.queryByLabelText(/require manual start/i)).not.toBeInTheDocument();
     });
 
     it('shows power off option', () => {

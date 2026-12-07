@@ -44,7 +44,6 @@ import {
   Layers,
   ArrowUp,
   ArrowDown,
-  Hand,
   Check,
   CheckSquare,
   Square,
@@ -69,6 +68,7 @@ import {
 import { api, ApiError } from '../api/client';
 import { PipelineRunsView } from './PipelineRunsPage';
 import { type TimeFormat, formatETA, formatDuration, formatRelativeTime, parseUTCDate } from '../utils/date';
+import { formatStartTime } from '../utils/startTime';
 import { getBedTypeInfo } from '../utils/bedType';
 import { getColorName } from '../utils/colors';
 import { productLineOf, useFilamentNameByIdx } from '../components/PrintModal/useFilamentLabels';
@@ -87,6 +87,7 @@ import { QueueStatsBar } from '../components/QueueStatsBar';
 import { CompactHistoryRow } from '../components/CompactHistoryRow';
 import { ColorSubstitutionNotes } from '../components/ColorSubstitutionNotes';
 import { QueueTimelineView } from '../components/QueueTimelineView';
+import { QueueStartControl, type StartChoice } from '../components/QueueStartControl';
 import { compareQueueOrder } from '../utils/queueOrder';
 import { BatchOrdersView } from '../components/BatchOrdersView';
 import { ThumbnailHoverPreview } from '../components/ThumbnailHoverPreview';
@@ -568,6 +569,8 @@ function SortableQueueItem({
   onStop,
   onRequeue,
   onStart,
+  onChangeStart,
+  startBusy = false,
   onMoveUp,
   onMoveDown,
   timeFormat = 'system',
@@ -588,6 +591,10 @@ function SortableQueueItem({
   onStop: () => void;
   onRequeue: () => void;
   onStart: () => void;
+  // Changes when the job starts, from the card's status (see QueueStartControl).
+  // Absent on rows whose start can't be changed here.
+  onChangeStart?: (choice: StartChoice) => void;
+  startBusy?: boolean;
   // Mobile tap-to-reorder (#2667). Undefined = at a list boundary (button
   // shown disabled) or reordering isn't available; the desktop drag handle
   // is unaffected. Move one step among siblings, then persist via reorder.
@@ -965,33 +972,25 @@ function SortableQueueItem({
                 {item.created_by_username}
               </span>
             )}
-            {isPending && !item.manual_start && (
-              <span className="flex items-center gap-1.5">
-                <Clock className="w-3.5 h-3.5" />
-                {/* An item with no scheduled time used to render as "ASAP", which is the
-                    name of a dispatch mode the user may well not have picked -- ASAP and
-                    Queue differ only in insert position, and neither is stored on the
-                    item, so the two are indistinguishable here. Someone who chose Queue
-                    saw their row labelled ASAP and read it as Bambuddy overriding them
-                    (#2557, #3018). This column answers "when does it run", so it now says
-                    that instead of borrowing a mode name. */}
-                {item.scheduled_time
-                  ? ((parseUTCDate(item.scheduled_time)?.getTime() ?? 0) - Date.now() < -60000
-                      ? t?.('queue.time.overdue') ?? 'Overdue'
-                      : formatRelativeTime(item.scheduled_time, timeFormat, t))
-                  : t?.('queue.time.whenFree') ?? 'When a printer is free'}
-              </span>
+            {/* "When does it run", which is also where it is changed. It says
+                "When a printer is free" rather than ASAP: ASAP and Queue differ
+                only in insert position, which is not stored on the item, and a
+                row labelled ASAP read as Bambuddy overriding a Queue choice
+                (#2557, #3018). */}
+            {isPending && (
+              <QueueStartControl
+                item={item}
+                timeFormat={timeFormat}
+                canChange={!!onChangeStart && canModify('queue', 'update', item.created_by_id)}
+                awaitingReview={awaitingReview}
+                onChange={(choice) => onChangeStart?.(choice)}
+                busy={startBusy}
+              />
             )}
           </div>
 
           {/* Options badges */}
           <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 mt-1.5 sm:mt-2">
-            {item.manual_start && (
-              <span className="text-[10px] sm:text-xs px-1.5 sm:px-2 py-0.5 bg-purple-50 dark:bg-purple-500/10 text-purple-700 dark:text-purple-400 rounded-full border border-purple-200 dark:border-purple-500/20 flex items-center gap-1">
-                <Hand className="w-2.5 h-2.5 sm:w-3 sm:h-3" />
-                {awaitingReview ? t('queue.badges.awaitingReview') : t('queue.badges.staged')}
-              </span>
-            )}
             {item.require_previous_success && (
               <span className="text-[10px] sm:text-xs px-1.5 sm:px-2 py-0.5 bg-orange-50 dark:bg-orange-500/10 text-orange-700 dark:text-orange-400 rounded-full border border-orange-200 dark:border-orange-500/20">
                 {t('queue.badges.requiresPrevious')}
@@ -1215,6 +1214,9 @@ interface QueueRowRenderProps {
   setEditItem: (item: PrintQueueItem) => void;
   setConfirmAction: (a: { type: 'cancel' | 'remove' | 'stop'; item: PrintQueueItem }) => void;
   startMutation: { mutate: (vars: { id: number; skipFilamentCheck?: boolean }) => void };
+  onChangeStart: (item: PrintQueueItem, choice: StartChoice) => void;
+  // The item whose start is being saved, so its status shows a spinner.
+  startBusyId: number | null;
   selectedItems: number[];
   handleToggleSelect: (id: number) => void;
   timeFormat: TimeFormat;
@@ -1246,6 +1248,8 @@ function QueueRowRender(props: QueueRowRenderProps) {
     setEditItem,
     setConfirmAction,
     startMutation,
+    onChangeStart,
+    startBusyId,
     selectedItems,
     handleToggleSelect,
     timeFormat,
@@ -1268,6 +1272,8 @@ function QueueRowRender(props: QueueRowRenderProps) {
         onStop={() => {}}
         onRequeue={() => {}}
         onStart={() => startMutation.mutate({ id: row.item.id })}
+        onChangeStart={(choice) => onChangeStart(row.item, choice)}
+        startBusy={startBusyId === row.item.id}
         onMoveUp={onMoveUp}
         onMoveDown={onMoveDown}
         timeFormat={timeFormat}
@@ -1296,6 +1302,8 @@ function SortableBatchRow({
   setEditItem,
   setConfirmAction,
   startMutation,
+  onChangeStart,
+  startBusyId,
   selectedItems,
   handleToggleSelect,
   timeFormat,
@@ -1480,6 +1488,8 @@ function SortableBatchRow({
               onStop={() => {}}
               onRequeue={() => {}}
               onStart={() => startMutation.mutate({ id: child.id })}
+              onChangeStart={(choice) => onChangeStart(child, choice)}
+              startBusy={startBusyId === child.id}
               onMoveUp={
                 onMoveBlock && ci > 0
                   ? () => onMoveBlock([child.id], batchRow.items[ci - 1].id, false)
@@ -1992,6 +2002,28 @@ export function QueuePage() {
     missing: string[];
   } | null>(null);
 
+  // A 409 from /start: the job is short of filament, or its printer has none
+  // loaded for one of its filaments. Opens the matching "Print Anyway" prompt;
+  // false for any other error.
+  const askAboutFilament = (error: unknown, itemId: number): boolean => {
+    if (error instanceof ApiError && error.status === 409 && error.code === 'insufficient_filament') {
+      const deficitRaw = (error.detail?.deficit ?? []) as Array<{
+        slot_id: number;
+        required_grams: number;
+        remaining_grams: number | null;
+        filament_type?: string | null;
+      }>;
+      setFilamentShortConfirm({ itemId, deficit: deficitRaw });
+      return true;
+    }
+    if (error instanceof ApiError && error.status === 409 && error.code === 'unmatched_filament') {
+      const missing = (error.detail?.missing ?? []) as string[];
+      setFilamentMissingConfirm({ itemId, missing });
+      return true;
+    }
+    return false;
+  };
+
   const startMutation = useMutation({
     mutationFn: ({ id, skipFilamentCheck }: { id: number; skipFilamentCheck?: boolean }) =>
       api.startQueueItem(id, { skipFilamentCheck }),
@@ -2002,24 +2034,49 @@ export function QueuePage() {
       setFilamentMissingConfirm(null);
     },
     onError: (error: unknown, variables) => {
-      if (error instanceof ApiError && error.status === 409 && error.code === 'insufficient_filament') {
-        const deficitRaw = (error.detail?.deficit ?? []) as Array<{
-          slot_id: number;
-          required_grams: number;
-          remaining_grams: number | null;
-          filament_type?: string | null;
-        }>;
-        setFilamentShortConfirm({ itemId: variables.id, deficit: deficitRaw });
-        return;
-      }
-      if (error instanceof ApiError && error.status === 409 && error.code === 'unmatched_filament') {
-        const missing = (error.detail?.missing ?? []) as string[];
-        setFilamentMissingConfirm({ itemId: variables.id, missing });
-        return;
-      }
+      if (askAboutFilament(error, variables.id)) return;
       showToast(t('queue.toast.startFailed'), 'error');
     },
   });
+
+  // Their held jobs wait for staff review (#1620), so a time they pick never
+  // releases one.
+  const viewerAwaitingReview = !hasAnyPermission('queue:update_all', 'queue:start_unreviewed');
+
+  // Changing when a job starts, from its card. The time is saved first, then a
+  // held job is released through /start rather than by clearing manual_start,
+  // so the filament check and its "Print Anyway" prompt run as they do for ▶.
+  // Released before the time was saved, a free printer could take the job at
+  // once.
+  const changeStartMutation = useMutation({
+    mutationFn: async ({ item, choice }: { item: PrintQueueItem; choice: StartChoice }) => {
+      if (choice.kind === 'hold') {
+        await api.updateQueueItem(item.id, { manual_start: true, scheduled_time: null });
+        return;
+      }
+      const scheduledTime = choice.kind === 'at' ? choice.at.toISOString() : null;
+      if (scheduledTime !== null || item.scheduled_time) {
+        await api.updateQueueItem(item.id, { scheduled_time: scheduledTime });
+      }
+      if (item.manual_start && !viewerAwaitingReview) await api.startQueueItem(item.id);
+    },
+    onSuccess: (_data, { item, choice }) => {
+      queryClient.invalidateQueries({ queryKey: ['queue'] });
+      if (choice.kind === 'hold') showToast(t('queue.when.toastHold'));
+      else if (choice.kind === 'at') {
+        showToast(t('queue.when.startsAt', { time: formatStartTime(choice.at, timeFormat, t, new Date()) }));
+      } else if (viewerAwaitingReview) showToast(t('queue.when.toastCleared'));
+      else showToast(item.manual_start ? t('queue.toast.released') : t('queue.when.toastNow'));
+    },
+    onError: (error: unknown, { item }) => {
+      // The time may be saved even when /start refused the release.
+      queryClient.invalidateQueries({ queryKey: ['queue'] });
+      if (askAboutFilament(error, item.id)) return;
+      showToast(t('queue.when.saveFailed'), 'error');
+    },
+  });
+  const changeStart = (item: PrintQueueItem, choice: StartChoice) => changeStartMutation.mutate({ item, choice });
+  const startBusyId = changeStartMutation.isPending ? (changeStartMutation.variables?.item.id ?? null) : null;
 
   const reorderMutation = useMutation({
     mutationFn: (items: { id: number; position: number }[]) => api.reorderQueue(items),
@@ -3135,6 +3192,8 @@ export function QueuePage() {
                           setEditItem={setEditItem}
                           setConfirmAction={setConfirmAction}
                           startMutation={startMutation}
+                          onChangeStart={changeStart}
+                          startBusyId={startBusyId}
                           selectedItems={selectedItems}
                           handleToggleSelect={handleToggleSelect}
                           timeFormat={timeFormat}
@@ -3175,6 +3234,8 @@ export function QueuePage() {
                                   setEditItem={setEditItem}
                                   setConfirmAction={setConfirmAction}
                                   startMutation={startMutation}
+                                  onChangeStart={changeStart}
+                                  startBusyId={startBusyId}
                                   selectedItems={selectedItems}
                                   handleToggleSelect={handleToggleSelect}
                                   timeFormat={timeFormat}
