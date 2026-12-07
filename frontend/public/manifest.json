@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "Bambuddy",
-  "short_name": "Bambuddy",
+  "name": "Peabambuddy",
+  "short_name": "Peabambuddy",
   "description": "Monitor and manage your Bambu Lab 3D printers",
   "start_url": "/",
   "display": "standalone",
