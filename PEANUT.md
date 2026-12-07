@@ -50,4 +50,4 @@ docker run -d --name Bambuddy \
   ghcr.io/ivanifchen/bambuddy:latest
 ```
 
-If the GHCR package is private, the first pull needs peanut's Docker to be logged in to ghcr.io (Unraid forgets that login on reboot; Watchtower has its own).
+The GHCR package is public, so pulling it needs no login.
