@@ -8,6 +8,7 @@ import { KeyboardShortcutsModal } from './KeyboardShortcutsModal';
 import { InstallAppButton } from './InstallAppButton';
 import { SwitchbarPopover } from './SwitchbarPopover';
 import { CameraLauncher } from './CameraLauncher';
+import { PeanutMark } from './PeanutMark';
 import { useQuery, useQueries } from '@tanstack/react-query';
 import { api, supportApi, pendingUploadsApi, type Permission } from '../api/client';
 import { getIconByName } from './IconPicker';
@@ -631,6 +632,7 @@ export function Layout() {
             alt="Bambuddy"
             className="h-8 ml-3"
           />
+          <PeanutMark className="text-2xl ml-2" />
           {/* A camera from any page (#2737), beside the bug report. */}
           <div className="ml-auto">
             <CameraLauncher placement="down" open={cameraListOpen} onOpenChange={setCameraListOpen} />
@@ -672,6 +674,7 @@ export function Layout() {
             alt="Bambuddy"
             className={isSidebarCompact || sidebarExpanded ? 'h-16 w-auto' : 'h-8 w-8 object-cover object-left'}
           />
+          {(isSidebarCompact || sidebarExpanded) && <PeanutMark className="text-4xl ml-2" />}
         </div>
 
         {/* Navigation */}
