@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Calendar, Clock, Hand, Power, Layers, Code, ListOrdered } from 'lucide-react';
+import { Calendar, Clock, Hand, Power, Layers, Code, ListOrdered, Tag } from 'lucide-react';
 import type { ScheduleOptionsProps, ScheduleType } from './types';
 import {
   formatDateInput,
@@ -76,7 +76,8 @@ export function ScheduleOptionsPanel({
     onChange({
       ...options,
       scheduleType,
-      requireManualStart: scheduleType === 'queue' ? options.requireManualStart : false,
+      // A scheduled job can wait for a manual start too (#3819); only "print now" can't.
+      requireManualStart: scheduleType === 'asap' ? false : options.requireManualStart,
     });
   };
 
@@ -231,6 +232,23 @@ export function ScheduleOptionsPanel({
         </div>
       )}
 
+      {/* The user's own label, such as an order number (#3847) */}
+      <div>
+        <label htmlFor="queueLabel" className="flex items-center gap-1 text-sm text-bambu-gray mb-1">
+          <Tag className="w-3.5 h-3.5" />
+          {t('printModal.label')}
+        </label>
+        <input
+          id="queueLabel"
+          type="text"
+          maxLength={100}
+          value={options.label ?? ''}
+          onChange={(e) => onChange({ ...options, label: e.target.value })}
+          placeholder={t('printModal.labelPlaceholder')}
+          className="w-full px-3 py-2 bg-bambu-dark border border-bambu-dark-tertiary rounded-lg text-white text-sm focus:outline-none focus:ring-1 focus:ring-bambu-green"
+        />
+      </div>
+
       {/* Their jobs always wait, so the checkbox would only mislead (#1620) */}
       {needsReview && (
         <p className="flex items-start gap-1.5 text-sm text-bambu-gray">
@@ -240,7 +258,10 @@ export function ScheduleOptionsPanel({
       )}
 
       {/* Manual start */}
-      {showTiming && !needsReview && options.scheduleType === 'queue' && (
+      {/* Queue and Schedule both: a job that waits for a manual start shows it,
+          so switching it to Schedule can't keep the wait out of sight (#3819).
+          Not while editing: an existing job's start is changed from its queue card. */}
+      {showTiming && !needsReview && options.scheduleType !== 'asap' && (
         <div className="flex items-center gap-2">
           <input
             type="checkbox"
